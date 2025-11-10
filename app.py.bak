@@ -1,0 +1,172 @@
+import telebot
+from telebot import types
+import requests
+import re
+
+BOT_TOKEN = "8039807888:AAGeLqD0OuuxpEPHzEhzWNPFtBC90gimgO8"
+bot = telebot.TeleBot(BOT_TOKEN)
+GROUP_LINK = "https://t.me/+1xvKalxtYCNiNjc0"
+
+API_LIKE_URL = "https://api-likes-alli-ff.vercel.app/like?uid={uid}"
+API_INFO_URL = "https://api-info-alli-ff-v1.vercel.app/{uid}"
+API_REGION_URL = "https://r1-ff-check.vercel.app/region?uid={uid}"
+API_OUTFIT_URL = "https://genprofile-1.vercel.app/api?uid={uid}&key=GoldenApiHub"
+API_CHECK2_URL = "https://duranto-ban-check.vercel.app/bancheck?uid={uid}"
+
+def escape_text(text):
+    if not text:
+        return "غير متوفر"
+    return str(text)
+
+def send_result(chat_id, text, button_text="📌 ادخل للقروب"):
+    markup = types.InlineKeyboardMarkup()
+    button = types.InlineKeyboardButton(text=button_text, url=GROUP_LINK)
+    markup.add(button)
+    bot.send_message(chat_id, text, reply_markup=markup)
+
+@bot.message_handler(commands=["like"])
+def like_cmd(message):
+    args = message.text.split()
+    if len(args) < 2 or not args[1].isdigit():
+        return bot.reply_to(message, "⚫ استخدام الأمر: /like <UID>\n⚪ مثال: /like 1234567890")
+    uid = args[1]
+    waiting_msg = bot.send_message(message.chat.id, f"⚫ جاري إرسال طلبك لـ UID: {uid} ... ⏳")
+    try:
+        resp = requests.get(API_LIKE_URL.format(uid=uid), timeout=None)
+        text_from_api = re.sub(r'<.*?>', '', resp.text)
+        lines = [line.strip() for line in text_from_api.splitlines() if "DEV API" not in line and line.strip() != ""]
+        final_text = f"💖 نتائج إرسال اللايكات 💖\n\n{chr(10).join(lines)}\n\n📌 للانضمام للقروب اضغط على الزر أدناه"
+        send_result(message.chat.id, final_text)
+        bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+    except Exception as e:
+        send_result(message.chat.id, f"⚠️ حدث خطأ أثناء إرسال اللايكات:\n{e}")
+        try: bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+        except: pass
+
+@bot.message_handler(commands=["info"])
+def info_cmd(message):
+    args = message.text.split()
+    if len(args) < 2 or not args[1].isdigit():
+        return bot.reply_to(message, "⚫ استخدام الأمر: /info <UID>\n⚪ مثال: /info 1234567890")
+    uid = args[1]
+    waiting_msg = bot.send_message(message.chat.id, f"⚫ جاري جلب معلومات الحساب لـ UID: {uid} ... ⏳")
+    try:
+        resp = requests.get(API_INFO_URL.format(uid=uid)).json()
+        basic = resp.get("basicInfo", {})
+        captain = resp.get("captainBasicInfo", {})
+        clan = resp.get("clanBasicInfo", {})
+        credit = resp.get("creditScoreInfo", {})
+        pet = resp.get("petInfo", {})
+        social = resp.get("socialInfo", {})
+        final_text = (
+            f"⚫ معلومات الحساب:\n"
+            f"👤 الاسم: {escape_text(basic.get('nickname'))}\n"
+            f"🆔 UID: {escape_text(basic.get('accountId'))}\n"
+            f"🌍 المنطقة: {escape_text(basic.get('region'))}\n"
+            f"📊 المستوى: {escape_text(basic.get('level'))}\n"
+            f"🏅 الرتبة: {escape_text(basic.get('rank'))}\n"
+            f"⭐ النقاط: {escape_text(basic.get('rankingPoints'))}\n"
+            f"🤙 اللايكات: {escape_text(basic.get('liked'))}\n"
+            f"📝 البايو: {escape_text(social.get('signature'))}\n\n"
+            f"⚫ معلومات الكلان:\n"
+            f"📛 الاسم: {escape_text(clan.get('clanName'))}\n"
+            f"🆔 الكلان: {escape_text(clan.get('clanId'))}\n"
+            f"👥 الأعضاء: {escape_text(clan.get('memberNum'))}/{escape_text(clan.get('capacity'))}\n"
+            f"👑 القائد: {escape_text(captain.get('nickname'))}\n"
+            f"🆔 القائد: {escape_text(captain.get('accountId'))}\n"
+            f"📊 رتبة القائد: {escape_text(captain.get('rank'))}\n"
+            f"🐶 الحيوان الأليف: {escape_text(pet.get('id'))} - المستوى: {escape_text(pet.get('level'))}\n"
+            f"💠 الكريدت سكور: {escape_text(credit.get('creditScore'))}\n\n"
+            f"📌 للانضمام للقروب اضغط على الزر أدناه"
+        )
+        send_result(message.chat.id, final_text)
+        bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+    except Exception as e:
+        send_result(message.chat.id, f"⚠️ حدث خطأ أثناء جلب المعلومات:\n{e}")
+        try: bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+        except: pass
+
+@bot.message_handler(commands=["region"])
+def region_cmd(message):
+    args = message.text.split()
+    if len(args) < 2 or not args[1].isdigit():
+        return bot.reply_to(message, "⚫ استخدام الأمر: /region <UID>\n⚪ مثال: /region 1234567890")
+    uid = args[1]
+    waiting_msg = bot.send_message(message.chat.id, f"⚫ جاري جلب منطقة اللاعب لـ UID: {uid} ... ⏳")
+    try:
+        resp = requests.get(API_REGION_URL.format(uid=uid)).json()
+        final_text = f"⚫ منطقة اللاعب:\n👤 الاسم: {escape_text(resp.get('nickname'))}\n🌍 المنطقة: {escape_text(resp.get('region'))}\n\n📌 للانضمام للقروب اضغط على الزر أدناه"
+        send_result(message.chat.id, final_text)
+        bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+    except Exception as e:
+        send_result(message.chat.id, f"⚠️ حدث خطأ أثناء جلب المنطقة:\n{e}")
+        try: bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+        except: pass
+
+@bot.message_handler(commands=["outfit"])
+def outfit_cmd(message):
+    args = message.text.split()
+    if len(args) < 2 or not args[1].isdigit():
+        return bot.reply_to(message, "⚫ استخدام الأمر: /outfit <UID>\n⚪ مثال: /outfit 1234567890")
+    uid = args[1]
+    waiting_msg = bot.send_message(message.chat.id, f"⚫ جاري جلب صورة الأوتفيت لـ UID: {uid} ... ⏳")
+    try:
+        resp = requests.get(API_OUTFIT_URL.format(uid=uid))
+        if resp.headers.get("content-type", "").startswith("image/"):
+            markup = types.InlineKeyboardMarkup()
+            button = types.InlineKeyboardButton("📌 ادخل للقروب", url=GROUP_LINK)
+            markup.add(button)
+            bot.send_photo(message.chat.id, resp.content, reply_markup=markup)
+        else:
+            bot.send_message(message.chat.id, f"⚠️ لم يتم العثور على صورة للأوتفيت.\n📌 للانضمام للقروب اضغط على الزر أدناه")
+        bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+    except Exception as e:
+        bot.send_message(message.chat.id, f"⚠️ حدث خطأ أثناء جلب الأوتفيت:\n{e}")
+        try: bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+        except: pass
+
+@bot.message_handler(commands=["check"])
+def check2_cmd(message):
+    args = message.text.split()
+    if len(args) < 2 or not args[1].isdigit():
+        return bot.reply_to(message, "⚫ استخدام الأمر: /check<UID>\n⚪ مثال: /check2 236408006")
+    uid = args[1]
+    waiting_msg = bot.send_message(message.chat.id, f"⚫ جاري فحص الحظر لـ UID: {uid} ... ⏳")
+    try:
+        resp = requests.get(API_CHECK2_URL.format(uid=uid), timeout=5).json()
+        nickname = resp.get("nickname", "غير متوفر")
+        region = resp.get("region", "غير متوفر")
+        status = resp.get("ban_status", "غير متوفر")
+        period = resp.get("ban_period", "غير متوفر")
+        final_text = (
+            f"⚫ فحص الحظر (Check2):\n"
+            f"👤 الاسم: {nickname}\n"
+            f"🌍 المنطقة: {region}\n"
+            f"📊 الحالة: {status}\n"
+            f"⏳ مدة الحظر: {period}\n\n"
+            f"📌 للانضمام للقروب اضغط على الزر أدناه"
+        )
+        send_result(message.chat.id, final_text)
+        bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+    except Exception as e:
+        send_result(message.chat.id, f"⚠️ حدث خطأ أثناء الفحص:\n{e}")
+        try: bot.delete_message(waiting_msg.chat.id, waiting_msg.message_id)
+        except: pass
+
+@bot.message_handler(commands=["help","start"])
+def help_cmd(message):
+    final_text = (
+        "⚫ أهلاً بك في بوت BLRX M9WD\n\n"
+        "🖤 الأوامر المتاحة:\n"
+        "🤍 /like UID - إرسال لايكات\n"
+        "🤍 /info UID - معلومات مفصلة\n"
+        "🤍 /region UID - معرفة منطقة اللاعب\n"
+        "🤍 /outfit UID - جلب صورة الأوتفيت\n"
+        "🤍 /check UID - فحص الحظر\n"
+        "🤍 /help - عرض الأوامر\n\n"
+        "📌 للانضمام للقروب اضغط على الزر أدناه"
+    )
+    send_result(message.chat.id, final_text)
+
+print("⚫ البوت شغال الآن...")
+bot.infinity_polling()
